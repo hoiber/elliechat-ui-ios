@@ -99,33 +99,17 @@
 			);
 			target = E974182F2EEC3FDD00938183 /* EllieChat (macOS) */;
 		};
-		E97418772EEC3FDD00938183 /* Exceptions for "macOS (Extension)" folder in "EllieChat Extension (macOS)" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				Info.plist,
-			);
-			target = E97418442EEC3FDD00938183 /* EllieChat Extension (macOS) */;
-		};
 		E974187C2EEC3FDD00938183 /* Exceptions for "Shared (Extension)" folder in "EllieChat Extension (iOS)" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Resources/_locales,
 				Resources/background.js,
-				Resources/ChatMessage.swift,
-				Resources/ChatViewModel.swift,
-				Resources/CODE_REVIEW_SUMMARY.md,
 				Resources/content.js,
-				Resources/ContentView.swift,
-				Resources/EllieChatApp.swift,
 				Resources/images,
 				Resources/manifest.json,
-				Resources/MockChatViewModel.swift,
 				Resources/popup.css,
 				Resources/popup.html,
 				Resources/popup.js,
-				Resources/PreviewHelpers.swift,
-				Resources/QUICK_TEST_GUIDE.md,
-				Resources/TESTING_GUIDE.md,
 				SafariWebExtensionHandler.swift,
 			);
 			target = E974183A2EEC3FDD00938183 /* EllieChat Extension (iOS) */;
@@ -135,21 +119,12 @@
 			membershipExceptions = (
 				Resources/_locales,
 				Resources/background.js,
-				Resources/ChatMessage.swift,
-				Resources/ChatViewModel.swift,
-				Resources/CODE_REVIEW_SUMMARY.md,
 				Resources/content.js,
-				Resources/ContentView.swift,
-				Resources/EllieChatApp.swift,
 				Resources/images,
 				Resources/manifest.json,
-				Resources/MockChatViewModel.swift,
 				Resources/popup.css,
 				Resources/popup.html,
 				Resources/popup.js,
-				Resources/PreviewHelpers.swift,
-				Resources/QUICK_TEST_GUIDE.md,
-				Resources/TESTING_GUIDE.md,
 				SafariWebExtensionHandler.swift,
 			);
 			target = E97418442EEC3FDD00938183 /* EllieChat Extension (macOS) */;
@@ -202,9 +177,6 @@
 		};
 		E97418492EEC3FDD00938183 /* macOS (Extension) */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				E97418772EEC3FDD00938183 /* Exceptions for "macOS (Extension)" folder in "EllieChat Extension (macOS)" target */,
-			);
 			path = "macOS (Extension)";
 			sourceTree = "<group>";
 		};
