@@ -31,51 +31,52 @@ class ChatViewModel: ObservableObject {
         print("Connected to EllieChat server at \(baseURL)")
     }
     
-    func sendMessage(_ text: String) async {
+    @discardableResult
+    func sendMessage(_ text: String) async -> Bool {
         // Add user message
         let userMessage = ChatMessage(content: text, isUser: true)
         messages.append(userMessage)
-        
+
         isLoading = true
         errorMessage = nil
-        
+
         do {
             // Prepare the request
             guard let url = URL(string: "\(baseURL)/api/ask") else {
                 throw ChatError.invalidURL
             }
-            
+
             var request = URLRequest(url: url)
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            
+
             // Create request body
             let chatRequest = ChatRequest(
                 message: text,
                 conversationId: conversationId,
                 parentMessageId: parentMessageId
             )
-            
+
             request.httpBody = try JSONEncoder().encode(chatRequest)
-            
+
             // Send request
             let (data, response) = try await session.data(for: request)
-            
+
             guard let httpResponse = response as? HTTPURLResponse else {
                 throw ChatError.invalidResponse
             }
-            
+
             guard httpResponse.statusCode == 200 else {
                 throw ChatError.serverError(statusCode: httpResponse.statusCode)
             }
-            
+
             // Parse response
             let chatResponse = try JSONDecoder().decode(ChatResponse.self, from: data)
-            
+
             if let error = chatResponse.error {
                 throw ChatError.serverMessage(error)
             }
-            
+
             // Update conversation state
             if let convId = chatResponse.conversationId {
                 conversationId = convId
@@ -83,14 +84,17 @@ class ChatViewModel: ObservableObject {
             if let msgId = chatResponse.messageId {
                 parentMessageId = msgId
             }
-            
+
             // Add assistant message
             let assistantMessage = ChatMessage(
                 content: chatResponse.message,
                 isUser: false
             )
             messages.append(assistantMessage)
-            
+
+            isLoading = false
+            return true
+
         } catch {
             // Handle error
             errorMessage = error.localizedDescription
@@ -100,9 +104,9 @@ class ChatViewModel: ObservableObject {
             )
             messages.append(errorMsg)
             print("Error sending message: \(error)")
+            isLoading = false
+            return false
         }
-        
-        isLoading = false
     }
     
     func clearChat() {

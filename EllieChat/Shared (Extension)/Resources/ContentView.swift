@@ -37,7 +37,7 @@ struct ContentView: View {
                         }
                         .padding()
                     }
-                    .onChange(of: chatViewModel.messages.count) { _ in
+                    .onChange(of: chatViewModel.messages.count) { _, _ in
                         scrollToBottom(proxy: proxy)
                     }
                     .onTapGesture {
@@ -119,12 +119,12 @@ struct ContentView: View {
     private func sendMessage() {
         let text = messageText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        
+
+        messageText = ""
         isTextFieldFocused = false
-        
+
         Task {
             await chatViewModel.sendMessage(text)
-            messageText = ""
         }
     }
     

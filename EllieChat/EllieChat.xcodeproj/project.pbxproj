@@ -126,8 +126,6 @@
 				Resources/popup.js,
 				Resources/PreviewHelpers.swift,
 				Resources/QUICK_TEST_GUIDE.md,
-				"Resources/SceneDelegate 2.swift",
-				Resources/SceneDelegate.swift,
 				Resources/TESTING_GUIDE.md,
 				SafariWebExtensionHandler.swift,
 			);
@@ -153,8 +151,6 @@
 				Resources/popup.js,
 				Resources/PreviewHelpers.swift,
 				Resources/QUICK_TEST_GUIDE.md,
-				"Resources/SceneDelegate 2.swift",
-				Resources/SceneDelegate.swift,
 				Resources/TESTING_GUIDE.md,
 				SafariWebExtensionHandler.swift,
 			);
