@@ -66,7 +66,7 @@
 			membershipExceptions = (
 				"/Localized: Resources/Main.html",
 				Assets.xcassets,
-				Resources/Icon.png,
+				elab.icon,
 				Resources/Script.js,
 				Resources/Style.css,
 				ViewController.swift,
@@ -92,7 +92,6 @@
 			membershipExceptions = (
 				"/Localized: Resources/Main.html",
 				Assets.xcassets,
-				Resources/Icon.png,
 				Resources/Script.js,
 				Resources/Style.css,
 				ViewController.swift,
@@ -129,6 +128,13 @@
 			);
 			target = E97418442EEC3FDD00938183 /* EllieChat Extension (macOS) */;
 		};
+		E9EB0A4B2F264F88009E5E0E /* Exceptions for "Shared (App)" folder in "EllieChat Extension (iOS)" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				elab.icon,
+			);
+			target = E974183A2EEC3FDD00938183 /* EllieChat Extension (iOS) */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -137,6 +143,7 @@
 			exceptions = (
 				E97418692EEC3FDD00938183 /* Exceptions for "Shared (App)" folder in "EllieChat (iOS)" target */,
 				E97418732EEC3FDD00938183 /* Exceptions for "Shared (App)" folder in "EllieChat (macOS)" target */,
+				E9EB0A4B2F264F88009E5E0E /* Exceptions for "Shared (App)" folder in "EllieChat Extension (iOS)" target */,
 			);
 			path = "Shared (App)";
 			sourceTree = "<group>";
