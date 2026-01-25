@@ -6,11 +6,12 @@
 //
 
 import SwiftUI
+import Combine
 
 struct ContentView: View {
     @StateObject private var chatViewModel = ChatViewModel()
     @State private var messageText = ""
-    @State private var scrollTarget: UUID?
+    @FocusState private var isTextFieldFocused: Bool
     
     public var body: some View {
         NavigationView {
@@ -37,12 +38,30 @@ struct ContentView: View {
                         .padding()
                     }
                     .onChange(of: chatViewModel.messages.count) { _ in
-                        if let lastMessage = chatViewModel.messages.last {
-                            withAnimation {
-                                proxy.scrollTo(lastMessage.id, anchor: .bottom)
-                            }
-                        }
+                        scrollToBottom(proxy: proxy)
                     }
+                    .onTapGesture {
+                        isTextFieldFocused = false
+                    }
+                }
+                
+                // Error message display
+                if let error = chatViewModel.errorMessage {
+                    HStack {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundColor(.orange)
+                        Text(error)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                        Spacer()
+                        Button("Dismiss") {
+                            chatViewModel.errorMessage = nil
+                        }
+                        .font(.caption)
+                    }
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+                    .background(Color.orange.opacity(0.1))
                 }
                 
                 Divider()
@@ -51,9 +70,11 @@ struct ContentView: View {
                 HStack(spacing: 12) {
                     TextField("Message Ellie...", text: $messageText)
                         .textFieldStyle(RoundedBorderTextFieldStyle())
+                        .focused($isTextFieldFocused)
                         .onSubmit {
                             sendMessage()
                         }
+                        .disabled(chatViewModel.isLoading)
                     
                     Button(action: sendMessage) {
                         Image(systemName: "arrow.up.circle.fill")
@@ -99,9 +120,18 @@ struct ContentView: View {
         let text = messageText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         
+        isTextFieldFocused = false
+        
         Task {
             await chatViewModel.sendMessage(text)
             messageText = ""
+        }
+    }
+    
+    private func scrollToBottom(proxy: ScrollViewProxy) {
+        guard let lastMessage = chatViewModel.messages.last else { return }
+        withAnimation {
+            proxy.scrollTo(lastMessage.id, anchor: .bottom)
         }
     }
 }
