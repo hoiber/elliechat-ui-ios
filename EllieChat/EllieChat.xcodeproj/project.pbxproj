@@ -111,18 +111,12 @@
 			membershipExceptions = (
 				Resources/_locales,
 				Resources/background.js,
-				Resources/ChatMessage.swift,
-				Resources/ChatViewModel.swift,
 				Resources/content.js,
-				Resources/ContentView.swift,
-				Resources/EllieChatApp.swift,
 				Resources/images,
 				Resources/manifest.json,
 				Resources/popup.css,
 				Resources/popup.html,
 				Resources/popup.js,
-				"Resources/SceneDelegate 2.swift",
-				Resources/SceneDelegate.swift,
 				SafariWebExtensionHandler.swift,
 			);
 			target = E974183A2EEC3FDD00938183 /* EllieChat Extension (iOS) */;
@@ -132,18 +126,12 @@
 			membershipExceptions = (
 				Resources/_locales,
 				Resources/background.js,
-				Resources/ChatMessage.swift,
-				Resources/ChatViewModel.swift,
 				Resources/content.js,
-				Resources/ContentView.swift,
-				Resources/EllieChatApp.swift,
 				Resources/images,
 				Resources/manifest.json,
 				Resources/popup.css,
 				Resources/popup.html,
 				Resources/popup.js,
-				"Resources/SceneDelegate 2.swift",
-				Resources/SceneDelegate.swift,
 				SafariWebExtensionHandler.swift,
 			);
 			target = E97418442EEC3FDD00938183 /* EllieChat Extension (macOS) */;
