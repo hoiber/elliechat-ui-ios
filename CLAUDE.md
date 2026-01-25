@@ -10,7 +10,27 @@ EllieChat is a multi-platform AI chat application for iOS and macOS that communi
 - **Platforms**: iOS 15.0+, macOS 10.14+
 - **Swift Version**: 5.0
 - **Xcode Version**: 16.1+
-- **Backend Server**: `https://elliechat.elab.network`
+
+## Key Features
+
+### 1. Configurable Server Domain
+- Domain can be pre-configured via `Info.plist` (`DefaultServerDomain` key)
+- If not configured, users are prompted to enter the domain on first launch
+- Domain settings can be changed in the Settings view
+- Stored in UserDefaults for persistence
+
+### 2. Microsoft Entra ID SSO
+- OAuth 2.0 authentication with Microsoft Entra ID (Azure AD)
+- Uses `ASWebAuthenticationSession` for secure browser-based auth
+- Tokens stored securely in iOS Keychain
+- Automatic token refresh when returning from background
+- Can be enabled/disabled per-user in Settings
+
+### 3. Background Persistence
+- Chat messages persisted to UserDefaults
+- Conversation state (conversationId, parentMessageId) preserved
+- App lifecycle handling saves state when entering background
+- State restored on app launch
 
 ## Architecture
 
@@ -19,15 +39,17 @@ The project follows **MVVM (Model-View-ViewModel)** architecture with SwiftUI:
 ```
 Model → ChatMessage, ChatRequest, ChatResponse
 ViewModel → ChatViewModel (ObservableObject with @Published properties)
-View → ChatContentView, MessageBubbleView (SwiftUI Views)
+View → RootView, DomainSetupView, LoginView, ChatContentView, SettingsView
+Managers → ConfigurationManager, AuthenticationManager, PersistenceManager
 ```
 
 ### Key Architectural Patterns
 
 - **Reactive State**: `@StateObject` for ViewModel initialization, `@Published` for observable properties
 - **Async/Await**: All network operations use modern Swift concurrency
-- **MainActor**: ViewModels are marked with `@MainActor` for thread safety
+- **MainActor**: ViewModels and auth operations are marked with `@MainActor` for thread safety
 - **Combine**: Used for reactive data binding via `ObservableObject`
+- **Singleton Managers**: Configuration, Authentication, and Persistence managers use shared instances
 
 ## Directory Structure
 
@@ -39,14 +61,11 @@ EllieChat/
 │   ├── ViewController.swift       # WKWebView wrapper (platform-agnostic)
 │   ├── Assets.xcassets/           # App icons and colors
 │   └── Resources/                 # Web resources (HTML, CSS, JS)
-│       ├── Base.lproj/Main.html
-│       ├── Script.js
-│       └── Style.css
 │
 ├── iOS (App)/                     # iOS-specific app code
 │   ├── AppDelegate.swift          # App lifecycle (UIKit entry)
-│   ├── SceneDelegate.swift        # Main UI entry point with embedded SwiftUI
-│   ├── Info.plist
+│   ├── SceneDelegate.swift        # Main UI entry point with all SwiftUI code
+│   ├── Info.plist                 # Configuration (domain, SSO, EntraID settings)
 │   └── Base.lproj/                # Storyboards
 │
 ├── macOS (App)/                   # macOS-specific app code
@@ -54,14 +73,8 @@ EllieChat/
 │   └── Info.plist
 │
 ├── Shared (Extension)/            # Code shared between Safari extensions
-│   ├── SafariWebExtensionHandler.swift  # Native message handler
+│   ├── SafariWebExtensionHandler.swift
 │   └── Resources/                 # Extension resources
-│       ├── manifest.json          # Web extension manifest (v3)
-│       ├── background.js          # Service worker
-│       ├── content.js             # Content script
-│       ├── popup.html/css/js      # Extension popup UI
-│       ├── _locales/              # Localization
-│       └── images/                # Extension icons
 │
 ├── iOS (Extension)/               # iOS Safari extension
 │   └── Info.plist
@@ -69,6 +82,48 @@ EllieChat/
 └── macOS (Extension)/             # macOS Safari extension
     └── Info.plist
 ```
+
+## Configuration
+
+### Info.plist Keys
+
+| Key | Type | Description |
+|-----|------|-------------|
+| `DefaultServerDomain` | String | Pre-configured server domain (e.g., "elliechat.company.com"). If empty, user is prompted. |
+| `DefaultSSOEnabled` | Boolean | Whether SSO is enabled by default (true/false) |
+| `EntraIDClientID` | String | Microsoft Entra ID application (client) ID |
+| `EntraIDTenantID` | String | Microsoft Entra ID tenant ID (use "common" for multi-tenant) |
+
+### Example Info.plist Configuration
+
+```xml
+<!-- Pre-configure domain (users won't see setup screen) -->
+<key>DefaultServerDomain</key>
+<string>elliechat.yourcompany.com</string>
+
+<!-- Enable SSO by default -->
+<key>DefaultSSOEnabled</key>
+<true/>
+
+<!-- Entra ID Configuration -->
+<key>EntraIDClientID</key>
+<string>your-client-id-here</string>
+
+<key>EntraIDTenantID</key>
+<string>your-tenant-id-here</string>
+```
+
+### Entra ID App Registration
+
+To enable SSO, register an app in Microsoft Entra ID:
+
+1. Go to Azure Portal → Microsoft Entra ID → App registrations
+2. Create a new registration
+3. Set redirect URI: `msauth.elab.EllieChat://auth`
+4. Under Authentication, enable "Allow public client flows"
+5. Add API permissions: `openid`, `profile`, `email`, `User.Read`
+6. Copy the Application (client) ID to `EntraIDClientID` in Info.plist
+7. Copy the Directory (tenant) ID to `EntraIDTenantID` (or use "common")
 
 ## Build Targets
 
@@ -91,18 +146,27 @@ The project has **4 build targets**:
 
 | File | Purpose |
 |------|---------|
-| `iOS (App)/SceneDelegate.swift` | Main UI entry point with all SwiftUI views and ViewModels embedded |
-| `Shared (Extension)/Resources/ChatViewModel.swift` | Standalone ViewModel (duplicate of embedded version) |
-| `Shared (Extension)/Resources/ChatMessage.swift` | Data models |
-| `Shared (Extension)/Resources/ContentView.swift` | Standalone SwiftUI views |
+| `iOS (App)/SceneDelegate.swift` | Main UI entry point with all SwiftUI views, ViewModels, and Managers |
+| `iOS (App)/Info.plist` | App configuration including domain and SSO settings |
 
-### Important: Code Duplication
+### Managers (in SceneDelegate.swift)
 
-The SwiftUI code (views, models, ViewModel) exists in two places:
-1. **Embedded in `iOS (App)/SceneDelegate.swift`** - This is the active version
-2. **Separate files in `Shared (Extension)/Resources/`** - Standalone versions
+| Manager | Purpose |
+|---------|---------|
+| `ConfigurationManager` | Handles server domain and SSO preferences |
+| `AuthenticationManager` | Microsoft Entra ID OAuth flow, token management, Keychain storage |
+| `PersistenceManager` | Chat message and conversation state persistence |
 
-When making changes, update the code in `SceneDelegate.swift` as it contains the running application code.
+### Views (in SceneDelegate.swift)
+
+| View | Purpose |
+|------|---------|
+| `RootView` | Navigation controller - shows setup, login, or chat based on state |
+| `DomainSetupView` | First-run domain configuration screen |
+| `LoginView` | Microsoft SSO login screen |
+| `ChatContentView` | Main chat interface |
+| `SettingsView` | Domain, SSO, and data management settings |
+| `MessageBubbleView` | Individual message display |
 
 ## Data Models
 
@@ -130,11 +194,26 @@ struct ChatResponse: Codable {
     let messageId: String?
     let error: String?
 }
+
+// OAuth token response
+struct TokenResponse: Codable {
+    let accessToken: String
+    let tokenType: String
+    let expiresIn: Int
+    let refreshToken: String?
+    let idToken: String?
+}
 ```
 
 ## API Integration
 
-**Endpoint:** `POST https://elliechat.elab.network/api/ask`
+**Endpoint:** `POST https://{configured-domain}/api/ask`
+
+**Request Headers:**
+```
+Content-Type: application/json
+Authorization: Bearer {access_token}  // If SSO enabled
+```
 
 **Request:**
 ```json
@@ -156,9 +235,9 @@ struct ChatResponse: Codable {
 }
 ```
 
-**Timeout Configuration:**
-- Request timeout: 60 seconds
-- Resource timeout: 120 seconds
+**Error Handling:**
+- 401 Unauthorized: Triggers re-authentication flow
+- Other errors: Displayed in chat as error message
 
 ## Coding Conventions
 
@@ -167,64 +246,95 @@ struct ChatResponse: Codable {
 - **Types/Classes**: PascalCase (`ChatViewModel`, `ChatMessage`)
 - **Views**: Suffix with `View` (`MessageBubbleView`, `ChatContentView`)
 - **ViewModels**: Suffix with `ViewModel` (`ChatViewModel`)
+- **Managers**: Suffix with `Manager` (`ConfigurationManager`, `AuthenticationManager`)
 - **Methods/Properties**: camelCase (`sendMessage`, `isLoading`)
 
 ### Code Organization
 
 Use `// MARK: -` comments to organize code sections:
 ```swift
-// MARK: - SwiftUI Views Embedded Here
+// MARK: - Root View (Handles Setup Flow)
+// MARK: - Domain Setup View
+// MARK: - Login View (SSO)
+// MARK: - Settings View
+// MARK: - Chat Content View
 // MARK: - Data Models
+// MARK: - Configuration Manager
+// MARK: - Authentication Manager (EntraID SSO)
+// MARK: - Persistence Manager
 // MARK: - View Model
 ```
 
 ### SwiftUI Patterns
 
 ```swift
-// ViewModel initialization
-@StateObject private var chatViewModel = ChatViewModel()
+// Singleton managers as StateObjects
+@StateObject private var configManager = ConfigurationManager.shared
+@StateObject private var authManager = AuthenticationManager.shared
 
-// Local state
-@State private var messageText = ""
+// Environment objects for child views
+.environmentObject(configManager)
+.environmentObject(authManager)
 
-// Published properties in ViewModel
-@Published var messages: [ChatMessage] = []
-@Published var isLoading = false
+// Published properties in managers
+@Published var serverDomain: String
+@Published var isAuthenticated = false
 ```
 
 ### Error Handling
 
-Use custom error enums implementing `LocalizedError`:
 ```swift
 enum ChatError: LocalizedError {
     case invalidURL
     case invalidResponse
     case serverError(statusCode: Int)
     case serverMessage(String)
+    case unauthorized
+}
 
-    var errorDescription: String? { ... }
+enum AuthError: LocalizedError {
+    case configurationMissing(String)
+    case userCancelled
+    case tokenExchangeFailed
+    // ...
 }
 ```
 
-### Async Operations
+### Keychain Storage
 
+Sensitive data (tokens) stored in Keychain:
 ```swift
-// Always use async/await
-func sendMessage(_ text: String) async { ... }
+// Keys
+private let accessTokenKey = "com.elliechat.accessToken"
+private let refreshTokenKey = "com.elliechat.refreshToken"
+private let userEmailKey = "com.elliechat.userEmail"
 
-// Call from views using Task
-Task {
-    await chatViewModel.sendMessage(text)
-}
+// Storage uses kSecAttrAccessibleAfterFirstUnlock for background access
 ```
 
-## Safari Extension
+## App Flow
 
-The Safari extension uses **Manifest V3** with:
-- Background service worker (`background.js`)
-- Content script matching `*://example.com/*`
-- Popup UI for extension toolbar
-- Native messaging via `SafariWebExtensionHandler`
+```
+┌─────────────────┐
+│   App Launch    │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐     No      ┌─────────────────┐
+│ Domain Config?  │────────────▶│ DomainSetupView │
+└────────┬────────┘             └────────┬────────┘
+         │ Yes                           │
+         ▼                               │
+┌─────────────────┐     No      ┌────────┴────────┐
+│ SSO Enabled &   │────────────▶│   LoginView     │
+│ Authenticated?  │             └────────┬────────┘
+└────────┬────────┘                      │
+         │ Yes or SSO disabled           │
+         ▼                               │
+┌─────────────────┐◀─────────────────────┘
+│ ChatContentView │
+└─────────────────┘
+```
 
 ## Development Workflow
 
@@ -234,12 +344,15 @@ Open `EllieChat/EllieChat.xcodeproj` in Xcode and select the appropriate target:
 - **iOS Simulator/Device**: Select "EllieChat (iOS)"
 - **macOS**: Select "EllieChat (macOS)"
 
-### Testing
+### Testing SSO
 
-**Note**: No test targets are currently configured. When adding tests:
-- Add XCTest unit tests for `ChatViewModel`
-- Add UI tests for SwiftUI views
-- Consider snapshot tests for `MessageBubbleView`
+1. Configure `EntraIDClientID` and `EntraIDTenantID` in Info.plist
+2. Register the redirect URI in Azure Portal
+3. Build and run on device (simulator has limited auth session support)
+4. Clear UserDefaults to test first-run experience:
+   ```swift
+   UserDefaults.standard.removePersistentDomain(forName: Bundle.main.bundleIdentifier!)
+   ```
 
 ### Platform-Specific Code
 
@@ -261,40 +374,43 @@ Use preprocessor directives when needed:
 - Foundation (networking, JSON)
 - WebKit (WKWebView)
 - SafariServices (Safari extension)
+- AuthenticationServices (ASWebAuthenticationSession for SSO)
+- Security (Keychain for token storage)
 
 ## Guidelines for AI Assistants
 
 ### When Modifying Code
 
 1. **Primary edit location**: `iOS (App)/SceneDelegate.swift` contains all active SwiftUI code
-2. **Keep models in sync**: If updating data models, ensure consistency across duplicate files
-3. **Maintain MVVM separation**: Keep business logic in ViewModel, UI in Views
+2. **Configuration**: Update `iOS (App)/Info.plist` for app configuration changes
+3. **Maintain MVVM separation**: Keep business logic in ViewModel/Managers, UI in Views
 4. **Use async/await**: All network code should use modern Swift concurrency
-5. **Add @MainActor**: All ViewModel classes must be marked with `@MainActor`
+5. **Add @MainActor**: All ViewModel classes and UI-updating methods must be marked with `@MainActor`
+6. **Secure storage**: Use Keychain for sensitive data (tokens), UserDefaults for preferences
 
 ### Common Tasks
 
-**Adding a new feature:**
-1. Add data models if needed
-2. Add ViewModel methods for business logic
-3. Update SwiftUI views
-4. Test on both iOS and macOS if applicable
+**Changing default domain:**
+- Edit `DefaultServerDomain` in `iOS (App)/Info.plist`
 
-**Fixing networking issues:**
-- Check `ChatViewModel.sendMessage()` method
-- Verify endpoint URL and request format
-- Check error handling in `ChatError` enum
+**Disabling SSO by default:**
+- Set `DefaultSSOEnabled` to `false` in `iOS (App)/Info.plist`
 
-**Updating UI:**
-- Modify views in `SceneDelegate.swift` (embedded SwiftUI)
-- Follow existing styling patterns (message bubbles, colors)
-- Use `Color(UIColor.system...)` for platform-appropriate colors
+**Adding new settings:**
+1. Add key to `ConfigurationManager`
+2. Add UI to `SettingsView`
+3. Add Info.plist key if configurable at build time
+
+**Modifying authentication flow:**
+- Update `AuthenticationManager` in `SceneDelegate.swift`
+- OAuth configuration is in `buildAuthorizationURL()` method
 
 ### Don'ts
 
 - Don't add external dependencies without explicit approval
 - Don't modify `project.pbxproj` manually (use Xcode)
 - Don't change bundle identifiers without understanding signing implications
+- Don't store sensitive data in UserDefaults (use Keychain)
 - Don't remove the Safari extension targets (they're bundled with the app)
 
 ## Version Info

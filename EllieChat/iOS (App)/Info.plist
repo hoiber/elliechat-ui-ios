@@ -21,5 +21,47 @@
 			</array>
 		</dict>
 	</dict>
+
+	<!-- Server Configuration -->
+	<!-- Set DefaultServerDomain to pre-configure the domain (e.g., "elliechat.yourcompany.com") -->
+	<!-- If not set, users will be prompted to enter the domain on first launch -->
+	<key>DefaultServerDomain</key>
+	<string></string>
+
+	<!-- SSO Configuration -->
+	<!-- Set to true to enable SSO by default, false to disable -->
+	<key>DefaultSSOEnabled</key>
+	<true/>
+
+	<!-- Microsoft Entra ID (Azure AD) Configuration -->
+	<!-- Required for SSO functionality -->
+	<key>EntraIDClientID</key>
+	<string></string>
+
+	<!-- Tenant ID: Use "common" for multi-tenant, or your specific tenant ID -->
+	<key>EntraIDTenantID</key>
+	<string>common</string>
+
+	<!-- URL Scheme for OAuth callback -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>msauth.$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			</array>
+			<key>CFBundleURLName</key>
+			<string>com.microsoft.auth</string>
+		</dict>
+	</array>
+
+	<!-- Required for ASWebAuthenticationSession -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<false/>
+		<key>NSAllowsArbitraryLoadsInWebContent</key>
+		<true/>
+	</dict>
 </dict>
 </plist>
