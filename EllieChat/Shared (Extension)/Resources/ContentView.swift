@@ -37,7 +37,7 @@ struct ContentView: View {
                         }
                         .padding()
                     }
-                    .onChange(of: chatViewModel.messages.count) { _, _ in
+                    .onChange(of: chatViewModel.messages.count) { _ in
                         scrollToBottom(proxy: proxy)
                     }
                     .onTapGesture {
