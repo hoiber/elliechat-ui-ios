@@ -267,6 +267,7 @@ struct LibreChatWebView: View {
     @State private var isLoading = true
     @State private var showSettings = false
     @State private var webViewError: String?
+    @State private var refreshTrigger = false
 
     var body: some View {
         NavigationView {
@@ -274,7 +275,8 @@ struct LibreChatWebView: View {
                 WebView(
                     url: url,
                     isLoading: $isLoading,
-                    errorMessage: $webViewError
+                    errorMessage: $webViewError,
+                    refreshTrigger: $refreshTrigger
                 )
                 .ignoresSafeArea(edges: .bottom)
 
@@ -304,6 +306,14 @@ struct LibreChatWebView: View {
             .navigationTitle(appState.appName)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button(action: {
+                        refreshTrigger.toggle()
+                    }) {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .disabled(isLoading)
+                }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {
                         Button(action: { showSettings = true }) {
@@ -333,6 +343,7 @@ struct WebView: UIViewRepresentable {
     let url: URL
     @Binding var isLoading: Bool
     @Binding var errorMessage: String?
+    @Binding var refreshTrigger: Bool
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -368,12 +379,19 @@ struct WebView: UIViewRepresentable {
             context.coordinator.hadError = false
             webView.load(URLRequest(url: url))
         }
+
+        // Handle refresh trigger
+        if refreshTrigger != context.coordinator.lastRefreshTrigger {
+            context.coordinator.lastRefreshTrigger = refreshTrigger
+            webView.reload()
+        }
     }
 
     class Coordinator: NSObject, WKNavigationDelegate {
         var parent: WebView
         weak var webView: WKWebView?
         var hadError = false
+        var lastRefreshTrigger = false
         private let logger = Logger(subsystem: "elab.EllieChat", category: "WebView")
 
         init(_ parent: WebView) {
