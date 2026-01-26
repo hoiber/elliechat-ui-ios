@@ -38,11 +38,13 @@ struct URLEntryView: View {
             VStack(spacing: 24) {
                 Spacer()
 
-                Image(systemName: "bubble.left.and.bubble.right.fill")
-                    .font(.system(size: 60))
-                    .foregroundColor(.blue)
+                Image("LargeIcon")
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 100, height: 100)
+                    .cornerRadius(22)
 
-                Text("EllieChat")
+                Text(appState.appName)
                     .font(.largeTitle)
                     .fontWeight(.bold)
 
@@ -299,7 +301,7 @@ struct LibreChatWebView: View {
                         .progressViewStyle(LinearProgressViewStyle())
                 }
             }
-            .navigationTitle("EllieChat")
+            .navigationTitle(appState.appName)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -482,23 +484,32 @@ struct SettingsView: View {
 
 class AppState: ObservableObject {
     @Published var libreChatURL: URL?
+    @Published var appName: String = "EllieChat"
 
     private let urlKey = "libreChatURL"
     private let managedConfigKey = "com.apple.configuration.managed"
     private let logger = Logger(subsystem: "elab.EllieChat", category: "AppState")
 
     init() {
-        loadURL()
+        loadConfig()
     }
 
-    private func loadURL() {
+    private func loadConfig() {
         // Check for MDM/App Config first (highest priority)
-        if let managedConfig = UserDefaults.standard.dictionary(forKey: managedConfigKey),
-           let urlString = managedConfig["libreChatURL"] as? String,
-           let url = URL(string: urlString) {
-            logger.info("Loaded URL from managed configuration")
-            libreChatURL = url
-            return
+        if let managedConfig = UserDefaults.standard.dictionary(forKey: managedConfigKey) {
+            // Load app name from managed config
+            if let name = managedConfig["appName"] as? String, !name.isEmpty {
+                logger.info("Loaded app name from managed configuration")
+                appName = name
+            }
+
+            // Load URL from managed config
+            if let urlString = managedConfig["libreChatURL"] as? String,
+               let url = URL(string: urlString) {
+                logger.info("Loaded URL from managed configuration")
+                libreChatURL = url
+                return
+            }
         }
 
         // Check UserDefaults for saved URL
