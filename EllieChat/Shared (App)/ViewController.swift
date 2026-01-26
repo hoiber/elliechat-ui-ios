@@ -19,12 +19,12 @@ typealias PlatformViewController = NSViewController
 let extensionBundleIdentifier = "elab.EllieChat.Extension"
 
 class ViewController: PlatformViewController, WKNavigationDelegate, WKScriptMessageHandler {
-
+    
     @IBOutlet var webView: WKWebView!
 
     override func viewDidLoad() {
         super.viewDidLoad()
-
+        
         self.webView.navigationDelegate = self
 
 #if os(iOS)
@@ -33,7 +33,14 @@ class ViewController: PlatformViewController, WKNavigationDelegate, WKScriptMess
 
         self.webView.configuration.userContentController.add(self, name: "controller")
 
-        self.webView.loadFileURL(Bundle.main.url(forResource: "Main", withExtension: "html")!, allowingReadAccessTo: Bundle.main.resourceURL!)
+        // Add error handling for URL loading
+        guard let mainURL = Bundle.main.url(forResource: "Main", withExtension: "html"),
+              let resourceURL = Bundle.main.resourceURL else {
+            // Handle error appropriately in your app
+            return
+        }
+        
+        self.webView.loadFileURL(mainURL, allowingReadAccessTo: resourceURL)
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -43,8 +50,11 @@ class ViewController: PlatformViewController, WKNavigationDelegate, WKScriptMess
         webView.evaluateJavaScript("show('mac')")
 
         SFSafariExtensionManager.getStateOfSafariExtension(withIdentifier: extensionBundleIdentifier) { (state, error) in
-            guard let state = state, error == nil else {
-                // Insert code to inform the user that something went wrong.
+            // Handle error more gracefully
+            guard let state = state else {
+                if let error = error {
+                    print("Error getting Safari extension state: \(error)")
+                }
                 return
             }
 
@@ -61,13 +71,16 @@ class ViewController: PlatformViewController, WKNavigationDelegate, WKScriptMess
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
 #if os(macOS)
-        if (message.body as! String != "open-preferences") {
+        // Better safety check with optional binding
+        guard let messageBody = message.body as? String else { return }
+        
+        if messageBody != "open-preferences" {
             return
         }
 
         SFSafariApplication.showPreferencesForExtension(withIdentifier: extensionBundleIdentifier) { error in
-            guard error == nil else {
-                // Insert code to inform the user that something went wrong.
+            if let error = error {
+                print("Error showing Safari preferences: \(error)")
                 return
             }
 
@@ -77,5 +90,4 @@ class ViewController: PlatformViewController, WKNavigationDelegate, WKScriptMess
         }
 #endif
     }
-
 }
