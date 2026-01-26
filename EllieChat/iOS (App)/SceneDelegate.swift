@@ -40,7 +40,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
-        // Save state when entering background
-        // WebView state is automatically preserved
+        // Schedule background refresh when entering background
+        if let appDelegate = UIApplication.shared.delegate as? AppDelegate {
+            appDelegate.scheduleAppRefresh()
+        }
     }
 }

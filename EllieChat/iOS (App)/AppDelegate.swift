@@ -6,6 +6,7 @@
 //
 
 import UIKit
+import BackgroundTasks
 import os.log
 
 @main
@@ -14,21 +15,20 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
     private let logger = Logger(subsystem: "elab.EllieChat", category: "AppDelegate")
 
-    /// Tracks last fetch time to determine if new data is available
-    private var lastFetchTime: Date?
+    /// Background task identifier for app refresh
+    private let backgroundTaskIdentifier = "elab.EllieChat.refresh"
 
     // MARK: - Application Lifecycle
 
     /// Called when the application finishes launching.
-    /// Configures background fetch and other app-wide settings.
+    /// Configures background tasks and other app-wide settings.
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
-        // Configure background fetch with reasonable interval
-        // Using minimumBackgroundFetchInterval for chat apps where timely updates matter
-        application.setMinimumBackgroundFetchInterval(UIApplication.backgroundFetchIntervalMinimum)
-        logger.info("Application launched, background fetch configured")
+        // Register background task
+        registerBackgroundTasks()
+        logger.info("Application launched, background tasks registered")
 
         return true
     }
@@ -42,53 +42,89 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return UISceneConfiguration(name: "Default Configuration", sessionRole: connectingSceneSession.role)
     }
 
-    // MARK: - Background Fetch
+    func applicationDidEnterBackground(_ application: UIApplication) {
+        scheduleAppRefresh()
+    }
 
-    /// Handles background fetch requests from the system.
-    /// - Parameters:
-    ///   - application: The application instance
-    ///   - completionHandler: Must be called with the fetch result
-    func application(
-        _ application: UIApplication,
-        performFetchWithCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
-    ) {
-        logger.info("Background fetch started")
+    // MARK: - Background Tasks (Modern API)
 
-        // Check if we have a configured URL to fetch from
-        guard let urlString = UserDefaults.standard.string(forKey: "libreChatURL"),
-              let url = URL(string: urlString) else {
-            logger.info("No LibreChat URL configured, skipping fetch")
-            completionHandler(.noData)
-            return
+    /// Registers background tasks with the system.
+    private func registerBackgroundTasks() {
+        BGTaskScheduler.shared.register(
+            forTaskWithIdentifier: backgroundTaskIdentifier,
+            using: nil
+        ) { [weak self] task in
+            self?.handleAppRefresh(task: task as! BGAppRefreshTask)
+        }
+    }
+
+    /// Schedules a background app refresh task.
+    func scheduleAppRefresh() {
+        let request = BGAppRefreshTaskRequest(identifier: backgroundTaskIdentifier)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60) // 15 minutes
+
+        do {
+            try BGTaskScheduler.shared.submit(request)
+            logger.info("Background refresh scheduled")
+        } catch {
+            logger.error("Could not schedule app refresh: \(error.localizedDescription)")
+        }
+    }
+
+    /// Handles the background app refresh task.
+    /// - Parameter task: The background task to handle
+    private func handleAppRefresh(task: BGAppRefreshTask) {
+        logger.info("Background refresh started")
+
+        // Schedule the next refresh
+        scheduleAppRefresh()
+
+        // Create a task to check server connectivity
+        let refreshTask = Task {
+            await performBackgroundRefresh()
         }
 
-        // Perform a lightweight check to keep the connection warm
+        // Handle task expiration
+        task.expirationHandler = {
+            refreshTask.cancel()
+            self.logger.warning("Background refresh expired")
+        }
+
+        // Complete the task when refresh is done
+        Task {
+            let success = await performBackgroundRefresh()
+            task.setTaskCompleted(success: success)
+        }
+    }
+
+    /// Performs the actual background refresh work.
+    /// - Returns: Whether the refresh was successful
+    private func performBackgroundRefresh() async -> Bool {
+        guard let urlString = UserDefaults.standard.string(forKey: "libreChatURL"),
+              let url = URL(string: urlString) else {
+            logger.info("No LibreChat URL configured, skipping refresh")
+            return false
+        }
+
         var request = URLRequest(url: url)
         request.timeoutInterval = 15
         request.httpMethod = "HEAD"
 
-        URLSession.shared.dataTask(with: request) { [weak self] _, response, error in
-            guard let self = self else {
-                completionHandler(.failed)
-                return
-            }
-
-            if let error = error {
-                self.logger.error("Background fetch failed: \(error.localizedDescription)")
-                completionHandler(.failed)
-                return
-            }
+        do {
+            let (_, response) = try await URLSession.shared.data(for: request)
 
             if let httpResponse = response as? HTTPURLResponse,
-               (200...299).contains(httpResponse.statusCode) {
-                self.logger.info("Background fetch successful")
-                self.lastFetchTime = Date()
-                completionHandler(.newData)
+               (200...399).contains(httpResponse.statusCode) {
+                logger.info("Background refresh successful")
+                return true
             } else {
-                self.logger.warning("Background fetch returned unexpected status")
-                completionHandler(.noData)
+                logger.warning("Background refresh returned unexpected status")
+                return false
             }
-        }.resume()
+        } catch {
+            logger.error("Background refresh failed: \(error.localizedDescription)")
+            return false
+        }
     }
 
     // MARK: - Remote Notifications
